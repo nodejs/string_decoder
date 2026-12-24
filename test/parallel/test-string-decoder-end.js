@@ -45,6 +45,14 @@ for (var i = 1; i <= 16; i++) {
 
 encodings.forEach(testEncoding);
 
+// end() flushes the incomplete character and resets the decoder for new input.
+testReuse('utf8', bufferShim.from([0xE2, 0x82]), '\ufffd');
+testReuse('utf8', bufferShim.from([0xE2]), '\ufffd');
+testReuse('utf16le', bufferShim.from([0x3D, 0xD8]), '\ud83d');
+testReuse('utf16le', bufferShim.from([0x61, 0x00, 0x3D]), 'a');
+testReuse('base64', bufferShim.from([0x61]), 'YQ==');
+testReuse('base64', bufferShim.from([0x61, 0x61]), 'YWE=');
+
 function testEncoding(encoding) {
   bufs.forEach(function (buf) {
     testBuf(encoding, buf);
@@ -71,4 +79,12 @@ function testBuf(encoding, buf) {
 
   assert.strictEqual(res1, res3, 'one byte at a time should match toString');
   assert.strictEqual(res2, res3, 'all bytes at once should match toString');
+}
+
+function testReuse(encoding, incomplete, expected) {
+  var next = bufferShim.from('asdf☃', encoding === 'utf16le' ? 'utf16le' : 'utf8');
+  var s = new SD(encoding);
+  assert.strictEqual(s.write(incomplete) + s.end(), expected);
+  assert.strictEqual(s.end(), '', 'a second end() should not repeat the output');
+  assert.strictEqual(s.write(next) + s.end(), next.toString(encoding), 'the decoder should be reusable after end()');
 }
